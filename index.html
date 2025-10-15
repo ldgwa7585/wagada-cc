@@ -1,0 +1,1402 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="進存貨管理">
+    <title>進存貨管理系統</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            box-sizing: border-box;
+            -webkit-overflow-scrolling: touch;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        
+        /* iOS 優化 */
+        * {
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+        }
+        
+        input, select, textarea {
+            -webkit-user-select: text;
+            user-select: text;
+            -webkit-appearance: none;
+            border-radius: 8px;
+            font-size: 16px; /* 防止iOS縮放 */
+        }
+        
+        button {
+            -webkit-appearance: none;
+            border: none;
+            cursor: pointer;
+            touch-action: manipulation;
+            min-height: 44px; /* iOS建議最小觸控區域 */
+            font-size: 16px;
+        }
+        
+        .tab-active {
+            background-color: #3b82f6;
+            color: white;
+        }
+        
+        .low-stock {
+            background-color: #fef2f2;
+            border-left: 4px solid #ef4444;
+        }
+        
+        .supplier-card {
+            transition: all 0.3s ease;
+            min-height: 60px;
+            touch-action: manipulation;
+        }
+        
+        .supplier-card:active {
+            transform: scale(0.98);
+            background-color: #f0f9ff;
+        }
+        
+        /* 改善滾動體驗 */
+        .scroll-container {
+            -webkit-overflow-scrolling: touch;
+            overflow-y: auto;
+        }
+        
+        /* 數字輸入優化 */
+        input[type="number"] {
+            -moz-appearance: textfield;
+            min-height: 44px;
+            text-align: center;
+        }
+        
+        input[type="number"]::-webkit-outer-spin-button,
+        input[type="number"]::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        
+        /* 按鈕優化 */
+        .btn-primary {
+            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+            min-height: 48px;
+            font-weight: 600;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+        }
+        
+        .btn-primary:active {
+            transform: scale(0.98);
+            box-shadow: 0 1px 4px rgba(59, 130, 246, 0.3);
+        }
+        
+        /* 卡片優化 */
+        .card {
+            border-radius: 16px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+        }
+        
+        /* 響應式字體 */
+        @media (max-width: 768px) {
+            .text-4xl { font-size: 2rem; }
+            .text-2xl { font-size: 1.5rem; }
+            .text-lg { font-size: 1.125rem; }
+        }
+        
+        /* 防止雙擊縮放 */
+        .no-zoom {
+            touch-action: pan-x pan-y;
+        }
+        
+        /* 叫貨日選擇樣式 */
+        .order-day-label {
+            padding: 8px 12px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background-color: white;
+            font-weight: 500;
+            text-align: center;
+            min-height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .order-day-label:hover {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+        
+        .order-day-label.selected {
+            background-color: #3b82f6;
+            border-color: #3b82f6;
+            color: white;
+            font-weight: 600;
+            box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+        }
+        
+        .order-day-label.selected.all-day {
+            background-color: #059669;
+            border-color: #059669;
+            box-shadow: 0 2px 8px rgba(5, 150, 105, 0.3);
+        }
+        
+        .order-day-label input[type="checkbox"] {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-full">
+    <div class="container mx-auto px-4 py-6">
+        <h1 class="text-4xl font-bold text-center text-gray-800 mb-8">進存貨管理系統</h1>
+        
+        <!-- 導航標籤 -->
+        <div class="flex flex-wrap justify-center mb-8 bg-white rounded-lg shadow-lg p-2 card">
+            <button onclick="showTab('inventory')" id="tab-inventory" class="tab-active px-4 py-4 rounded-lg font-semibold mx-1 mb-2 transition-all min-h-[48px] text-sm md:text-base">庫存管理</button>
+            <button onclick="showTab('ordering')" id="tab-ordering" class="px-4 py-4 rounded-lg font-semibold mx-1 mb-2 bg-gray-100 active:bg-gray-200 transition-all min-h-[48px] text-sm md:text-base">進貨管理</button>
+            <button onclick="showTab('products')" id="tab-products" class="px-4 py-4 rounded-lg font-semibold mx-1 mb-2 bg-gray-100 active:bg-gray-200 transition-all min-h-[48px] text-sm md:text-base">商品管理</button>
+            <button onclick="showTab('suppliers')" id="tab-suppliers" class="px-4 py-4 rounded-lg font-semibold mx-1 mb-2 bg-gray-100 active:bg-gray-200 transition-all min-h-[48px] text-sm md:text-base">廠商管理</button>
+            <button onclick="showTab('backup')" id="tab-backup" class="px-4 py-4 rounded-lg font-semibold mx-1 mb-2 bg-gray-100 active:bg-gray-200 transition-all min-h-[48px] text-sm md:text-base">備份管理</button>
+        </div>
+
+        <!-- 庫存管理頁面 -->
+        <div id="inventory-tab" class="tab-content">
+            <div class="bg-white rounded-lg shadow-lg p-4 md:p-6 mb-6 card">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4">庫存盤點</h2>
+                <div class="flex flex-wrap gap-3 mb-4">
+                    <select id="supplier-filter" class="px-4 py-3 border rounded-lg flex-1 min-w-[120px] min-h-[48px]">
+                        <option value="">所有廠商</option>
+                    </select>
+                    <button onclick="showLowStock()" class="px-4 py-3 bg-red-500 text-white rounded-lg active:bg-red-600 transition-all min-h-[48px] font-semibold">顯示低庫存</button>
+                    <button onclick="showAllStock()" class="px-4 py-3 bg-blue-500 text-white rounded-lg active:bg-blue-600 transition-all min-h-[48px] font-semibold">顯示全部</button>
+                </div>
+                <div id="inventory-list" class="space-y-3 scroll-container"></div>
+            </div>
+        </div>
+
+        <!-- 進貨管理頁面 -->
+        <div id="ordering-tab" class="tab-content hidden">
+            <!-- 當日進貨清單 -->
+            <div class="bg-white rounded-lg shadow-lg p-4 md:p-6 mb-6 card">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between mb-4 gap-3">
+                    <h2 class="text-2xl font-bold text-gray-800">當日進貨清單</h2>
+                    <button onclick="clearTodayOrders()" class="px-4 py-3 bg-red-500 text-white rounded-lg active:bg-red-600 transition-all text-sm font-semibold min-h-[48px]">清空今日記錄</button>
+                </div>
+                <div id="today-orders-list" class="mb-6 scroll-container"></div>
+            </div>
+            
+            <div class="bg-white rounded-lg shadow-lg p-4 md:p-6 mb-6 card">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4">進貨管理</h2>
+                <div class="grid lg:grid-cols-2 gap-6">
+                    <div>
+                        <h3 class="text-lg font-semibold mb-3">選擇廠商</h3>
+                        <div id="supplier-cards" class="space-y-3 scroll-container max-h-[400px]"></div>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-semibold mb-3">進貨單</h3>
+                        <div id="order-form" class="bg-gray-50 p-4 rounded-lg">
+                            <p class="text-gray-500">請先選擇廠商</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 商品管理頁面 -->
+        <div id="products-tab" class="tab-content hidden">
+            <div class="bg-white rounded-lg shadow-lg p-4 md:p-6 mb-6 card">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4">商品管理</h2>
+                
+                <!-- 搜尋欄位 -->
+                <div class="mb-4">
+                    <input type="text" id="product-search" placeholder="搜尋商品名稱或廠商..." 
+                           class="w-full px-4 py-3 border rounded-lg min-h-[48px]" 
+                           oninput="searchProducts()">
+                </div>
+                
+                <button onclick="showAddProductForm()" class="px-4 py-3 bg-green-500 text-white rounded-lg active:bg-green-600 transition-all mb-4 font-semibold min-h-[48px]">新增商品</button>
+                
+                <div id="add-product-form" class="hidden bg-gray-50 p-4 rounded-lg mb-4">
+                    <h3 class="text-lg font-semibold mb-3">新增商品</h3>
+                    <div class="grid md:grid-cols-2 gap-4">
+                        <select id="new-supplier" class="px-4 py-3 border rounded-lg min-h-[48px]">
+                            <option value="">選擇廠商</option>
+                        </select>
+                        <input type="text" id="new-product-name" placeholder="商品名稱" class="px-4 py-3 border rounded-lg min-h-[48px]">
+                        <input type="number" id="new-min-stock" placeholder="最低庫存量" class="px-4 py-3 border rounded-lg min-h-[48px]">
+                        <input type="text" id="new-unit" placeholder="單位" class="px-4 py-3 border rounded-lg min-h-[48px]">
+                    </div>
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <button onclick="addProduct()" class="px-4 py-3 bg-blue-500 text-white rounded-lg active:bg-blue-600 transition-all font-semibold min-h-[48px]">新增</button>
+                        <button onclick="hideAddProductForm()" class="px-4 py-3 bg-gray-500 text-white rounded-lg active:bg-gray-600 transition-all font-semibold min-h-[48px]">取消</button>
+                    </div>
+                </div>
+                
+                <div id="products-list" class="space-y-3 scroll-container"></div>
+            </div>
+        </div>
+
+        <!-- 廠商管理頁面 -->
+        <div id="suppliers-tab" class="tab-content hidden">
+            <!-- 廠商列表 -->
+            <div id="suppliers-main" class="bg-white rounded-lg shadow-lg p-4 md:p-6 mb-6 card">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4">廠商管理</h2>
+                
+                <button onclick="showAddSupplierForm()" class="px-4 py-3 bg-green-500 text-white rounded-lg active:bg-green-600 transition-all mb-4 font-semibold min-h-[48px]">新增廠商</button>
+                
+                <div id="add-supplier-form" class="hidden bg-gray-50 p-4 rounded-lg mb-4">
+                    <h3 class="text-lg font-semibold mb-3">新增廠商</h3>
+                    <div class="grid md:grid-cols-2 gap-4">
+                        <input type="text" id="new-supplier-name" placeholder="廠商名稱" class="px-4 py-3 border rounded-lg min-h-[48px]">
+                        <div>
+                            <label for="new-supplier-note" class="block text-sm font-medium text-gray-700 mb-2">備註</label>
+                            <textarea id="new-supplier-note" placeholder="輸入備註資訊（最多50字）" 
+                                      maxlength="50" rows="2" 
+                                      class="w-full px-4 py-3 border rounded-lg resize-none" 
+                                      oninput="updateNoteCounter()"></textarea>
+                            <div class="text-right text-sm mt-1">
+                                <span id="note-counter" class="text-gray-500">0/50</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-3">叫貨日（可複選）</label>
+                            <div class="grid grid-cols-4 gap-3">
+                                <label class="order-day-label" onclick="toggleOrderDay(this)">
+                                    <input type="checkbox" value="0" class="order-day">
+                                    日
+                                </label>
+                                <label class="order-day-label" onclick="toggleOrderDay(this)">
+                                    <input type="checkbox" value="1" class="order-day">
+                                    一
+                                </label>
+                                <label class="order-day-label" onclick="toggleOrderDay(this)">
+                                    <input type="checkbox" value="2" class="order-day">
+                                    二
+                                </label>
+                                <label class="order-day-label" onclick="toggleOrderDay(this)">
+                                    <input type="checkbox" value="3" class="order-day">
+                                    三
+                                </label>
+                                <label class="order-day-label" onclick="toggleOrderDay(this)">
+                                    <input type="checkbox" value="4" class="order-day">
+                                    四
+                                </label>
+                                <label class="order-day-label" onclick="toggleOrderDay(this)">
+                                    <input type="checkbox" value="5" class="order-day">
+                                    五
+                                </label>
+                                <label class="order-day-label" onclick="toggleOrderDay(this)">
+                                    <input type="checkbox" value="6" class="order-day">
+                                    六
+                                </label>
+                                <label class="order-day-label all-day" onclick="toggleOrderDay(this)">
+                                    <input type="checkbox" value="all" class="order-day">
+                                    每日
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <button onclick="addSupplier()" class="px-4 py-3 bg-blue-500 text-white rounded-lg active:bg-blue-600 transition-all font-semibold min-h-[48px]">新增</button>
+                        <button onclick="hideAddSupplierForm()" class="px-4 py-3 bg-gray-500 text-white rounded-lg active:bg-gray-600 transition-all font-semibold min-h-[48px]">取消</button>
+                    </div>
+                </div>
+                
+                <div id="suppliers-list" class="grid md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </div>
+            
+            <!-- 廠商詳細頁面 -->
+            <div id="supplier-detail" class="hidden bg-white rounded-lg shadow-lg p-4 md:p-6 mb-6 card">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-2xl font-bold text-gray-800" id="supplier-detail-title"></h2>
+                    <button onclick="backToSuppliersList()" class="px-4 py-3 bg-gray-500 text-white rounded-lg active:bg-gray-600 transition-all font-semibold min-h-[48px]">← 返回廠商列表</button>
+                </div>
+                <div id="supplier-products-list" class="space-y-3 scroll-container"></div>
+            </div>
+        </div>
+
+        <!-- 備份管理頁面 -->
+        <div id="backup-tab" class="tab-content hidden">
+            <div class="bg-white rounded-lg shadow-lg p-4 md:p-6 mb-6 card">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4">備份管理</h2>
+                <div class="grid md:grid-cols-2 gap-6">
+                    <div class="bg-blue-50 p-4 rounded-lg">
+                        <h3 class="text-lg font-semibold mb-3 text-blue-800">📤 匯出資料</h3>
+                        <p class="text-gray-600 mb-4">將所有庫存資料匯出成檔案，可上傳到雲端硬碟備份</p>
+                        <button onclick="exportData()" class="px-4 py-3 bg-blue-500 text-white rounded-lg active:bg-blue-600 transition-all font-semibold min-h-[48px] w-full">匯出資料</button>
+                    </div>
+                    <div class="bg-green-50 p-4 rounded-lg">
+                        <h3 class="text-lg font-semibold mb-3 text-green-800">📥 匯入資料</h3>
+                        <p class="text-gray-600 mb-4">從備份檔案恢復資料（會覆蓋現有資料）</p>
+                        <input type="file" id="import-file" accept=".json" class="mb-3 block w-full text-sm text-gray-500 file:mr-4 file:py-3 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-green-50 file:text-green-700 file:min-h-[48px] active:file:bg-green-100">
+                        <button onclick="importData()" class="px-4 py-3 bg-green-500 text-white rounded-lg active:bg-green-600 transition-all font-semibold min-h-[48px] w-full">匯入資料</button>
+                    </div>
+                </div>
+                <div class="mt-6 bg-yellow-50 p-4 rounded-lg">
+                    <h3 class="text-lg font-semibold mb-3 text-yellow-800">⚠️ 重要提醒</h3>
+                    <ul class="text-gray-700 space-y-2 text-sm">
+                        <li>• 建議定期匯出資料備份到雲端硬碟</li>
+                        <li>• 匯入資料會完全覆蓋現有的所有資料</li>
+                        <li>• 本地資料會自動儲存，除非清除瀏覽器資料</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 廠商資料
+        const suppliers = {
+            '汰暉': { orderDays: [2] }, // 星期二
+            '開元': { orderDays: [1, 4] }, // 星期一、四
+            '美食家': { orderDays: [] }, // 都可以
+            '均廣定': { orderDays: [1, 3] }, // 星期一、三
+            '廣程': { orderDays: [1, 3] }, // 星期一、三
+            '傑宇': { orderDays: [1, 4] }, // 星期一、四
+            '協飛': { orderDays: [] }, // 都可以
+            '好市多': { orderDays: [] }, // 都可以
+            '菜商': { orderDays: [] }, // 都可以
+            '水果商': { orderDays: [] }, // 都可以
+            '麵包': { orderDays: [] }, // 都可以
+            '鮮乳': { orderDays: [] }, // 都可以
+            '咖啡商': { orderDays: [] }, // 都可以
+            '蛋商': { orderDays: [0, 2] } // 星期日、二
+        };
+
+        // 預設商品資料（庫存歸零）
+        const defaultProducts = [
+            // 美食家
+            { supplier: '美食家', name: '玉米粒', minStock: 5, unit: '罐', currentStock: 0 },
+            { supplier: '美食家', name: '玉米濃湯粉', minStock: 2, unit: '包', currentStock: 0 },
+            { supplier: '美食家', name: '松露醬', minStock: 1, unit: '罐', currentStock: 0 },
+            { supplier: '美食家', name: '優格', minStock: 1, unit: '箱', currentStock: 0 },
+            { supplier: '美食家', name: '酸奶', minStock: 1, unit: '罐', currentStock: 0 },
+            { supplier: '美食家', name: '冷凍藍莓', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '美食家', name: '德國香腸', minStock: 2, unit: '包', currentStock: 0 },
+            { supplier: '美食家', name: '舒肥雞胸', minStock: 20, unit: '包', currentStock: 0 },
+            { supplier: '美食家', name: '火腿', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '美食家', name: '活凍白蝦', minStock: 4, unit: '盒', currentStock: 0 },
+            { supplier: '美食家', name: '百香原汁', minStock: 2, unit: '瓶', currentStock: 0 },
+            { supplier: '美食家', name: '炸豬排', minStock: 1, unit: '箱', currentStock: 0 },
+            { supplier: '美食家', name: '去骨雞腿', minStock: 1, unit: '箱', currentStock: 0 },
+            { supplier: '美食家', name: '培根', minStock: 2, unit: '包', currentStock: 0 },
+            { supplier: '美食家', name: '炸牡蠣', minStock: 2, unit: '盒', currentStock: 0 },
+            { supplier: '美食家', name: '鱸魚片', minStock: 5, unit: '袋', currentStock: 0 },
+            { supplier: '美食家', name: '紅茶包', minStock: 3, unit: '盒', currentStock: 0 },
+            { supplier: '美食家', name: '綠茶包', minStock: 3, unit: '盒', currentStock: 0 },
+            { supplier: '美食家', name: '羅勒青醬', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '美食家', name: '安佳有鹽奶油', minStock: 2, unit: '塊', currentStock: 0 },
+            { supplier: '美食家', name: '佛蒙特咖喱塊', minStock: 1, unit: '盒', currentStock: 0 },
+            { supplier: '美食家', name: 'Q比胡麻醬', minStock: 1, unit: '瓶', currentStock: 0 },
+            { supplier: '美食家', name: '可果美番茄醬軟袋', minStock: 1, unit: '袋', currentStock: 0 },
+            { supplier: '美食家', name: '洋蔥粉', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '美食家', name: '乾辣椒段', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '美食家', name: '檸檬雞柳條', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '美食家', name: '橘魚卵', minStock: 1, unit: '盒', currentStock: 0 },
+            { supplier: '美食家', name: '八兩防油紙袋', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '美食家', name: '炸蒜片', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '美食家', name: '芥末子醬', minStock: 1, unit: '瓶', currentStock: 0 },
+            { supplier: '美食家', name: '黃芥末醬', minStock: 1, unit: '瓶', currentStock: 0 },
+            { supplier: '美食家', name: '二砂', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '美食家', name: '粗海鹽', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '美食家', name: '原粒黑胡椒', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '美食家', name: '印度咖喱', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '美食家', name: '義大利香料', minStock: 1, unit: '罐', currentStock: 0 },
+            { supplier: '美食家', name: '墨西哥番椒', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '美食家', name: '紅椒粉', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '美食家', name: '披薩番茄醬', minStock: 1, unit: '罐', currentStock: 0 },
+            { supplier: '美食家', name: '鳳梨罐', minStock: 2, unit: '罐', currentStock: 0 },
+            { supplier: '美食家', name: '酸黃瓜', minStock: 1, unit: '罐', currentStock: 0 },
+            { supplier: '美食家', name: '蕎麥脆粒', minStock: 1, unit: '罐', currentStock: 0 },
+            { supplier: '美食家', name: '切達起司片', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '美食家', name: '四角薯餅', minStock: 2, unit: '盒', currentStock: 0 },
+
+            // 均廣定
+            { supplier: '均廣定', name: '耐炸油', minStock: 1, unit: '桶', currentStock: 0 },
+            { supplier: '均廣定', name: '精鹽', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '均廣定', name: '細砂', minStock: 2, unit: '包', currentStock: 0 },
+            { supplier: '均廣定', name: '黑糖', minStock: 2, unit: '包', currentStock: 0 },
+            { supplier: '均廣定', name: '美玉白汁', minStock: 2, unit: '盒', currentStock: 0 },
+            { supplier: '均廣定', name: '玉米醬', minStock: 2, unit: '罐', currentStock: 0 },
+            { supplier: '均廣定', name: '鳳梨罐', minStock: 2, unit: '罐', currentStock: 0 },
+            { supplier: '均廣定', name: '濃縮切達起司醬', minStock: 1, unit: '罐', currentStock: 0 },
+            { supplier: '均廣定', name: '迷迭香粉', minStock: 1, unit: '罐', currentStock: 0 },
+            { supplier: '均廣定', name: '義大利香料', minStock: 1, unit: '罐', currentStock: 0 },
+            { supplier: '均廣定', name: '有鹽白酒', minStock: 2, unit: '瓶', currentStock: 0 },
+            { supplier: '均廣定', name: '和風沙拉醬', minStock: 1, unit: '瓶', currentStock: 0 },
+            { supplier: '均廣定', name: '檸檬雞柳條', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '均廣定', name: '煙燻鮭魚', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '均廣定', name: '四角薯餅', minStock: 2, unit: '盒', currentStock: 0 },
+            { supplier: '均廣定', name: '帶皮脆薯', minStock: 2, unit: '袋', currentStock: 0 },
+            { supplier: '均廣定', name: '洋蔥圈', minStock: 2, unit: '袋', currentStock: 0 },
+            { supplier: '均廣定', name: '雞塊', minStock: 2, unit: '袋', currentStock: 0 },
+
+            // 廣程
+            { supplier: '廣程', name: '白米20斤', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '廣程', name: '冷凍檸檬汁', minStock: 2, unit: '瓶', currentStock: 0 },
+
+            // 協飛
+            { supplier: '協飛', name: '擦手紙', minStock: 1, unit: '箱', currentStock: 0 },
+            { supplier: '協飛', name: '200抽衛生紙', minStock: 1, unit: '箱', currentStock: 0 },
+            { supplier: '協飛', name: '餐巾紙', minStock: 1, unit: '箱', currentStock: 0 },
+            { supplier: '協飛', name: '大白垃圾袋', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '協飛', name: '粉大垃圾袋', minStock: 1, unit: '盒', currentStock: 0 },
+            { supplier: '協飛', name: '粉中垃圾袋', minStock: 1, unit: '盒', currentStock: 0 },
+            { supplier: '協飛', name: '粉小垃圾袋', minStock: 1, unit: '盒', currentStock: 0 },
+            { supplier: '協飛', name: '牙線棒', minStock: 1, unit: '袋', currentStock: 0 },
+            { supplier: '協飛', name: '鋁箔紙', minStock: 2, unit: '盒', currentStock: 0 },
+            { supplier: '協飛', name: '烘焙紙', minStock: 2, unit: '盒', currentStock: 0 },
+            { supplier: '協飛', name: '保鮮膜', minStock: 2, unit: '盒', currentStock: 0 },
+            { supplier: '協飛', name: '洗碗精', minStock: 1, unit: '桶', currentStock: 0 },
+            { supplier: '協飛', name: '漂白水', minStock: 2, unit: '桶', currentStock: 0 },
+            { supplier: '協飛', name: '地板清潔劑', minStock: 1, unit: '桶', currentStock: 0 },
+            { supplier: '協飛', name: '浴廁清潔劑', minStock: 1, unit: '桶', currentStock: 0 },
+            { supplier: '協飛', name: '洗手慕斯', minStock: 1, unit: '桶', currentStock: 0 },
+            { supplier: '協飛', name: '海底能', minStock: 1, unit: '盒', currentStock: 0 },
+
+            // 開元
+            { supplier: '開元', name: '牛奶球', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '開元', name: '燕麥奶', minStock: 2, unit: '瓶', currentStock: 0 },
+            { supplier: '開元', name: '焦糖畫罐', minStock: 1, unit: '瓶', currentStock: 0 },
+            { supplier: '開元', name: '香草糖漿', minStock: 1, unit: '瓶', currentStock: 0 },
+            { supplier: '開元', name: '焦糖糖漿', minStock: 1, unit: '瓶', currentStock: 0 },
+            { supplier: '開元', name: '玫瑰糖漿', minStock: 1, unit: '瓶', currentStock: 0 },
+            { supplier: '開元', name: '柳橙汁', minStock: 2, unit: '瓶', currentStock: 0 },
+            { supplier: '開元', name: '氣泡水', minStock: 1, unit: '箱', currentStock: 0 },
+            { supplier: '開元', name: '迷你奶油', minStock: 1, unit: '箱', currentStock: 0 },
+            { supplier: '開元', name: '紐奧良雞翅', minStock: 2, unit: '袋', currentStock: 0 },
+            { supplier: '開元', name: '黃長春', minStock: 1, unit: '箱', currentStock: 0 },
+            { supplier: '開元', name: '綠長春', minStock: 3, unit: '罐', currentStock: 0 },
+            { supplier: '開元', name: '披薩醬', minStock: 2, unit: '罐', currentStock: 0 },
+            { supplier: '開元', name: '手套L', minStock: 1, unit: '盒', currentStock: 0 },
+            { supplier: '開元', name: '手套M', minStock: 1, unit: '盒', currentStock: 0 },
+            { supplier: '開元', name: '手套S', minStock: 1, unit: '盒', currentStock: 0 },
+
+            // 水果商
+            { supplier: '水果商', name: '紅龍果', minStock: 1, unit: '箱', currentStock: 0 },
+            { supplier: '水果商', name: '奇異果', minStock: 1, unit: '箱', currentStock: 0 },
+            { supplier: '水果商', name: '小番茄', minStock: 1, unit: '箱', currentStock: 0 },
+            { supplier: '水果商', name: '酪梨', minStock: 1, unit: '箱', currentStock: 0 },
+            { supplier: '水果商', name: '藍莓', minStock: 2, unit: '盒', currentStock: 0 },
+
+            // 菜商
+            { supplier: '菜商', name: '蒜碎', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '菜商', name: '九層塔', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '菜商', name: '巴西里', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '菜商', name: '紅蘿蔔', minStock: 2, unit: '條', currentStock: 0 },
+            { supplier: '菜商', name: '節瓜', minStock: 2, unit: '條', currentStock: 0 },
+            { supplier: '菜商', name: '玉米筍', minStock: 2, unit: '盒', currentStock: 0 },
+            { supplier: '菜商', name: '洋蔥', minStock: 1, unit: '袋', currentStock: 0 },
+            { supplier: '菜商', name: '馬鈴薯', minStock: 1, unit: '袋', currentStock: 0 },
+            { supplier: '菜商', name: '地瓜', minStock: 1, unit: '箱', currentStock: 0 },
+            { supplier: '菜商', name: '甜椒', minStock: 2, unit: '顆', currentStock: 0 },
+            { supplier: '菜商', name: '好菇道', minStock: 2, unit: '包', currentStock: 0 },
+            { supplier: '菜商', name: '杏鮑菇', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '菜商', name: '蘋果', minStock: 5, unit: '顆', currentStock: 0 },
+            { supplier: '菜商', name: '柳橙', minStock: 10, unit: '顆', currentStock: 0 },
+            { supplier: '菜商', name: '檸檬', minStock: 5, unit: '顆', currentStock: 0 },
+
+            // 好市多
+            { supplier: '好市多', name: '冷藏豬絞肉', minStock: 1, unit: '包', currentStock: 0 },
+            { supplier: '好市多', name: '冷凍草莓', minStock: 1, unit: '袋', currentStock: 0 },
+            { supplier: '好市多', name: '核桃', minStock: 2, unit: '袋', currentStock: 0 },
+            { supplier: '好市多', name: '黃起司片', minStock: 1, unit: '條', currentStock: 0 },
+            { supplier: '好市多', name: '帕瑪森起司塊', minStock: 1, unit: '塊', currentStock: 0 },
+            { supplier: '好市多', name: '海苔酥', minStock: 1, unit: '袋', currentStock: 0 },
+            { supplier: '好市多', name: '玉米脆片', minStock: 1, unit: '盒', currentStock: 0 },
+            { supplier: '好市多', name: '花生醬', minStock: 1, unit: '罐', currentStock: 0 },
+            { supplier: '好市多', name: '大蒜香草調味料', minStock: 1, unit: '罐', currentStock: 0 },
+            { supplier: '好市多', name: '好市多初榨橄欖油', minStock: 1, unit: '罐', currentStock: 0 }
+        ];
+
+        let products = [...defaultProducts];
+        let currentFilter = '';
+        let recentlyAddedProducts = [];
+        let todayOrders = [];
+        let currentSearchTerm = '';
+        let editingProduct = null;
+
+        // 本地資料庫操作
+        function saveToLocalStorage() {
+            localStorage.setItem('inventoryProducts', JSON.stringify(products));
+            localStorage.setItem('recentlyAddedProducts', JSON.stringify(recentlyAddedProducts));
+            localStorage.setItem('todayOrders', JSON.stringify(todayOrders));
+            localStorage.setItem('suppliers', JSON.stringify(suppliers));
+        }
+
+        function loadFromLocalStorage() {
+            const savedProducts = localStorage.getItem('inventoryProducts');
+            const savedRecentProducts = localStorage.getItem('recentlyAddedProducts');
+            const savedTodayOrders = localStorage.getItem('todayOrders');
+            const savedSuppliers = localStorage.getItem('suppliers');
+            
+            if (savedProducts) {
+                products = JSON.parse(savedProducts);
+            }
+            if (savedRecentProducts) {
+                recentlyAddedProducts = JSON.parse(savedRecentProducts);
+            }
+            if (savedTodayOrders) {
+                todayOrders = JSON.parse(savedTodayOrders);
+                // 清除非今日的進貨記錄
+                const today = new Date().toDateString();
+                todayOrders = todayOrders.filter(order => new Date(order.date).toDateString() === today);
+            }
+            if (savedSuppliers) {
+                Object.assign(suppliers, JSON.parse(savedSuppliers));
+            }
+        }
+
+        // 匯出資料
+        function exportData() {
+            const data = {
+                products: products,
+                recentlyAddedProducts: recentlyAddedProducts,
+                todayOrders: todayOrders,
+                suppliers: suppliers,
+                exportDate: new Date().toISOString(),
+                version: '1.1'
+            };
+            
+            const dataStr = JSON.stringify(data, null, 2);
+            const dataBlob = new Blob([dataStr], {type: 'application/json'});
+            
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(dataBlob);
+            link.download = `庫存資料備份_${new Date().toISOString().split('T')[0]}.json`;
+            link.click();
+            
+            alert('資料匯出成功！檔案已下載，請上傳到您的雲端硬碟備份。');
+        }
+
+        // 匯入資料
+        function importData() {
+            const fileInput = document.getElementById('import-file');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                alert('請選擇要匯入的檔案');
+                return;
+            }
+            
+            if (!confirm('匯入資料會覆蓋現有的所有資料，確定要繼續嗎？')) {
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    
+                    if (data.products && Array.isArray(data.products)) {
+                        products = data.products;
+                        recentlyAddedProducts = data.recentlyAddedProducts || [];
+                        todayOrders = data.todayOrders || [];
+                        if (data.suppliers) {
+                            Object.assign(suppliers, data.suppliers);
+                        }
+                        
+                        saveToLocalStorage();
+                        
+                        // 重新顯示所有資料
+                        displayInventory();
+                        displayProducts();
+                        displaySupplierCards();
+                        displayTodayOrders();
+                        displaySuppliers();
+                        populateSupplierFilter();
+                        populateNewSupplierSelect();
+                        
+                        alert('資料匯入成功！');
+                        fileInput.value = '';
+                    } else {
+                        alert('檔案格式錯誤，請選擇正確的備份檔案');
+                    }
+                } catch (error) {
+                    alert('檔案讀取失敗，請確認檔案格式正確');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // 顯示當日進貨清單
+        function displayTodayOrders() {
+            const container = document.getElementById('today-orders-list');
+            
+            if (todayOrders.length === 0) {
+                container.innerHTML = '<div class="text-center py-4 text-gray-500 bg-gray-50 rounded-lg">今日尚無進貨記錄</div>';
+                return;
+            }
+            
+            // 計算總計
+            let totalItems = 0;
+            let supplierSummary = {};
+            
+            todayOrders.forEach(order => {
+                totalItems += order.items.length;
+                if (!supplierSummary[order.supplier]) {
+                    supplierSummary[order.supplier] = 0;
+                }
+                supplierSummary[order.supplier] += order.items.length;
+            });
+            
+            container.innerHTML = `
+                <div class="bg-blue-50 p-4 rounded-lg mb-4">
+                    <h4 class="font-semibold text-blue-800 mb-2">📊 今日進貨統計</h4>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                        <div class="text-center">
+                            <div class="font-bold text-lg text-blue-600">${todayOrders.length}</div>
+                            <div class="text-gray-600">進貨次數</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="font-bold text-lg text-green-600">${Object.keys(supplierSummary).length}</div>
+                            <div class="text-gray-600">廠商數量</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="font-bold text-lg text-purple-600">${totalItems}</div>
+                            <div class="text-gray-600">商品項目</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="font-bold text-lg text-orange-600">${new Date().toLocaleDateString('zh-TW')}</div>
+                            <div class="text-gray-600">進貨日期</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="space-y-3">
+                    ${todayOrders.map((order, index) => `
+                        <div class="border rounded-lg p-4 bg-green-50 border-green-200">
+                            <div class="flex items-center justify-between mb-3">
+                                <div class="flex items-center gap-3">
+                                    <span class="bg-green-500 text-white px-2 py-1 rounded text-sm font-semibold">#${index + 1}</span>
+                                    <span class="font-semibold text-gray-800">${order.supplier}</span>
+                                    <span class="text-sm text-gray-500">${order.time}</span>
+                                </div>
+                                <span class="text-green-600 font-semibold text-sm">✓ 已完成</span>
+                            </div>
+                            <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-2">
+                                ${order.items.map(item => `
+                                    <div class="bg-white p-2 rounded border text-sm">
+                                        <span class="font-medium">${item.product}</span>
+                                        <span class="text-blue-600 ml-2">${item.quantity} ${item.unit}</span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+        
+        // 清空今日進貨記錄
+        function clearTodayOrders() {
+            if (confirm('確定要清空今日所有進貨記錄嗎？此操作無法復原。')) {
+                todayOrders = [];
+                saveToLocalStorage();
+                displayTodayOrders();
+                alert('今日進貨記錄已清空');
+            }
+        }
+
+        // 初始化
+        function init() {
+            loadFromLocalStorage();
+            populateSupplierFilter();
+            populateNewSupplierSelect();
+            displayInventory();
+            displaySupplierCards();
+            displayProducts();
+            displaySuppliers();
+            displayTodayOrders();
+        }
+
+        // 標籤切換
+        function showTab(tabName) {
+            // 隱藏所有標籤內容
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.add('hidden');
+            });
+            
+            // 移除所有標籤的活動狀態
+            document.querySelectorAll('[id^="tab-"]').forEach(tab => {
+                tab.classList.remove('tab-active');
+                tab.classList.add('bg-gray-100', 'hover:bg-gray-200');
+            });
+            
+            // 顯示選中的標籤內容
+            document.getElementById(tabName + '-tab').classList.remove('hidden');
+            
+            // 設置選中標籤的活動狀態
+            const activeTab = document.getElementById('tab-' + tabName);
+            activeTab.classList.add('tab-active');
+            activeTab.classList.remove('bg-gray-100', 'hover:bg-gray-200');
+        }
+
+        // 填充廠商篩選器
+        function populateSupplierFilter() {
+            const select = document.getElementById('supplier-filter');
+            Object.keys(suppliers).forEach(supplier => {
+                const option = document.createElement('option');
+                option.value = supplier;
+                option.textContent = supplier;
+                select.appendChild(option);
+            });
+            
+            select.addEventListener('change', function() {
+                currentFilter = this.value;
+                displayInventory();
+            });
+        }
+
+        // 填充新增商品的廠商選擇
+        function populateNewSupplierSelect() {
+            const select = document.getElementById('new-supplier');
+            Object.keys(suppliers).forEach(supplier => {
+                const option = document.createElement('option');
+                option.value = supplier;
+                option.textContent = supplier;
+                select.appendChild(option);
+            });
+        }
+
+        // 顯示庫存
+        function displayInventory() {
+            const container = document.getElementById('inventory-list');
+            const filteredProducts = currentFilter ? 
+                products.filter(p => p.supplier === currentFilter) : products;
+            
+            container.innerHTML = filteredProducts.map(product => {
+                const isLowStock = product.currentStock <= product.minStock;
+                return `
+                    <div class="flex items-center justify-between p-4 border rounded-lg ${isLowStock ? 'low-stock' : 'bg-gray-50'}">
+                        <div class="flex-1">
+                            <div class="flex items-center gap-4">
+                                <span class="font-semibold text-gray-800">${product.supplier}</span>
+                                <span class="text-gray-600">${product.name}</span>
+                                <span class="text-sm text-gray-500">最低庫存: ${product.minStock} ${product.unit}</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <div class="flex items-center gap-2">
+                                <button onclick="updateStock('${product.supplier}', '${product.name}', -1)" 
+                                        class="w-12 h-12 bg-red-500 text-white rounded-lg active:bg-red-600 transition-all font-bold text-xl flex items-center justify-center">-</button>
+                                <span class="font-bold text-lg min-w-[80px] text-center ${isLowStock ? 'text-red-600' : 'text-green-600'}">
+                                    ${product.currentStock} ${product.unit}
+                                </span>
+                                <button onclick="updateStock('${product.supplier}', '${product.name}', 1)" 
+                                        class="w-12 h-12 bg-green-500 text-white rounded-lg active:bg-green-600 transition-all font-bold text-xl flex items-center justify-center">+</button>
+                            </div>
+                            ${isLowStock ? '<span class="text-red-600 font-semibold">⚠️ 庫存不足</span>' : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 更新庫存
+        function updateStock(supplier, productName, change) {
+            const product = products.find(p => p.supplier === supplier && p.name === productName);
+            if (product) {
+                product.currentStock = Math.max(0, product.currentStock + change);
+                saveToLocalStorage();
+                displayInventory();
+            }
+        }
+
+        // 顯示低庫存
+        function showLowStock() {
+            const container = document.getElementById('inventory-list');
+            const lowStockProducts = products.filter(p => p.currentStock <= p.minStock);
+            
+            if (lowStockProducts.length === 0) {
+                container.innerHTML = '<div class="text-center py-8 text-gray-500">目前沒有低庫存商品</div>';
+                return;
+            }
+            
+            container.innerHTML = lowStockProducts.map(product => `
+                <div class="flex items-center justify-between p-4 border rounded-lg low-stock">
+                    <div class="flex-1">
+                        <div class="flex items-center gap-4">
+                            <span class="font-semibold text-gray-800">${product.supplier}</span>
+                            <span class="text-gray-600">${product.name}</span>
+                            <span class="text-sm text-gray-500">最低庫存: ${product.minStock} ${product.unit}</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <div class="flex items-center gap-2">
+                            <button onclick="updateStock('${product.supplier}', '${product.name}', -1)" 
+                                    class="w-12 h-12 bg-red-500 text-white rounded-lg active:bg-red-600 transition-all font-bold text-xl flex items-center justify-center">-</button>
+                            <span class="font-bold text-lg min-w-[80px] text-center text-red-600">
+                                ${product.currentStock} ${product.unit}
+                            </span>
+                            <button onclick="updateStock('${product.supplier}', '${product.name}', 1)" 
+                                    class="w-12 h-12 bg-green-500 text-white rounded-lg active:bg-green-600 transition-all font-bold text-xl flex items-center justify-center">+</button>
+                        </div>
+                        <span class="text-red-600 font-semibold">⚠️ 庫存不足</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // 顯示全部庫存
+        function showAllStock() {
+            currentFilter = '';
+            document.getElementById('supplier-filter').value = '';
+            displayInventory();
+        }
+
+        // 顯示廠商卡片
+        function displaySupplierCards() {
+            const container = document.getElementById('supplier-cards');
+            const today = new Date().getDay();
+            
+            container.innerHTML = Object.keys(suppliers).map(supplier => {
+                const supplierData = suppliers[supplier];
+                const canOrderToday = supplierData.orderDays.length === 0 || supplierData.orderDays.includes(today);
+                const orderDaysText = supplierData.orderDays.length === 0 ? '每日可叫貨' : 
+                    `叫貨日: ${supplierData.orderDays.map(day => ['日', '一', '二', '三', '四', '五', '六'][day]).join('、')}`;
+                
+                return `
+                    <div class="supplier-card p-4 border rounded-lg cursor-pointer ${canOrderToday ? 'bg-green-50 border-green-300' : 'bg-gray-50 border-gray-300'}"
+                         onclick="selectSupplier('${supplier}')">
+                        <div class="flex items-center justify-between">
+                            <h4 class="font-semibold text-lg">${supplier}</h4>
+                            ${canOrderToday ? '<span class="text-green-600 text-sm">✓ 今日可叫貨</span>' : '<span class="text-gray-500 text-sm">今日無法叫貨</span>'}
+                        </div>
+                        <p class="text-sm text-gray-600 mt-1">${orderDaysText}</p>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 選擇廠商
+        function selectSupplier(supplier) {
+            const supplierProducts = products.filter(p => p.supplier === supplier);
+            const container = document.getElementById('order-form');
+            
+            container.innerHTML = `
+                <h4 class="font-semibold text-lg mb-4">${supplier} - 進貨單</h4>
+                <form onsubmit="submitOrder(event, '${supplier}')">
+                    <div class="space-y-3 mb-4">
+                        ${supplierProducts.map(product => `
+                            <div class="flex items-center justify-between p-3 bg-white rounded border">
+                                <div class="flex-1">
+                                    <span class="font-medium">${product.name}</span>
+                                    <span class="text-sm text-gray-500 ml-2">目前庫存: ${product.currentStock} ${product.unit}</span>
+                                    ${product.currentStock <= product.minStock ? '<span class="text-red-500 text-sm ml-2">⚠️ 庫存不足</span>' : ''}
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <input type="number" min="0" value="0" 
+                                           id="order-${product.supplier}-${product.name}"
+                                           class="w-24 px-3 py-3 border rounded-lg text-center font-semibold min-h-[48px]">
+                                    <span class="text-sm text-gray-500">${product.unit}</span>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <button type="submit" class="w-full px-4 py-4 bg-blue-500 text-white rounded-lg active:bg-blue-600 transition-all font-bold text-lg min-h-[56px] btn-primary">
+                        確認進貨
+                    </button>
+                </form>
+            `;
+        }
+
+        // 提交進貨單
+        function submitOrder(event, supplier) {
+            event.preventDefault();
+            const supplierProducts = products.filter(p => p.supplier === supplier);
+            let orderItems = [];
+            
+            supplierProducts.forEach(product => {
+                const input = document.getElementById(`order-${product.supplier}-${product.name}`);
+                const quantity = parseInt(input.value) || 0;
+                if (quantity > 0) {
+                    orderItems.push({ product: product.name, quantity, unit: product.unit });
+                    // 更新庫存
+                    product.currentStock += quantity;
+                }
+            });
+            
+            if (orderItems.length > 0) {
+                // 記錄今日進貨
+                const orderRecord = {
+                    supplier: supplier,
+                    items: orderItems,
+                    date: new Date().toISOString(),
+                    time: new Date().toLocaleTimeString('zh-TW', {hour: '2-digit', minute: '2-digit'})
+                };
+                todayOrders.push(orderRecord);
+                
+                saveToLocalStorage();
+                alert(`${supplier} 進貨完成！\n\n進貨項目：\n${orderItems.map(item => `${item.product}: ${item.quantity} ${item.unit}`).join('\n')}`);
+                displayInventory();
+                displayTodayOrders();
+                // 重置表單
+                selectSupplier(supplier);
+            } else {
+                alert('請選擇要進貨的商品數量');
+            }
+        }
+
+        // 顯示新增商品表單
+        function showAddProductForm() {
+            document.getElementById('add-product-form').classList.remove('hidden');
+        }
+
+        // 隱藏新增商品表單
+        function hideAddProductForm() {
+            document.getElementById('add-product-form').classList.add('hidden');
+            
+            // 重置表單
+            const form = document.getElementById('add-product-form');
+            const title = form.querySelector('h3');
+            title.textContent = '新增商品';
+            
+            const submitBtn = form.querySelector('button[onclick="updateProduct()"], button[onclick="addProduct()"]');
+            submitBtn.textContent = '新增';
+            submitBtn.setAttribute('onclick', 'addProduct()');
+            
+            // 清空表單
+            document.getElementById('new-supplier').value = '';
+            document.getElementById('new-product-name').value = '';
+            document.getElementById('new-min-stock').value = '';
+            document.getElementById('new-unit').value = '';
+            
+            editingProduct = null;
+        }
+
+        // 新增商品
+        function addProduct() {
+            const supplier = document.getElementById('new-supplier').value;
+            const name = document.getElementById('new-product-name').value;
+            const minStock = parseInt(document.getElementById('new-min-stock').value);
+            const unit = document.getElementById('new-unit').value;
+            
+            if (!supplier || !name || !minStock || !unit) {
+                alert('請填寫所有欄位');
+                return;
+            }
+            
+            // 檢查商品是否已存在
+            if (products.find(p => p.supplier === supplier && p.name === name)) {
+                alert('該商品已存在');
+                return;
+            }
+            
+            const newProduct = {
+                supplier,
+                name,
+                minStock,
+                unit,
+                currentStock: 0,
+                addedDate: new Date().toISOString()
+            };
+            
+            products.push(newProduct);
+            
+            // 加入最近新增清單（最多保留20項）
+            recentlyAddedProducts.unshift(newProduct);
+            if (recentlyAddedProducts.length > 20) {
+                recentlyAddedProducts = recentlyAddedProducts.slice(0, 20);
+            }
+            
+            saveToLocalStorage();
+            alert('商品新增成功');
+            hideAddProductForm();
+            displayProducts();
+            displayInventory();
+        }
+
+        // 搜尋商品
+        function searchProducts() {
+            currentSearchTerm = document.getElementById('product-search').value.toLowerCase();
+            displayProducts();
+        }
+
+        // 顯示商品列表（顯示所有商品，支援搜尋）
+        function displayProducts() {
+            const container = document.getElementById('products-list');
+            let displayProducts = products;
+            
+            // 搜尋篩選
+            if (currentSearchTerm) {
+                displayProducts = products.filter(product => 
+                    product.name.toLowerCase().includes(currentSearchTerm) ||
+                    product.supplier.toLowerCase().includes(currentSearchTerm)
+                );
+            }
+            
+            if (displayProducts.length === 0) {
+                container.innerHTML = '<div class="text-center py-8 text-gray-500">沒有找到符合條件的商品</div>';
+                return;
+            }
+            
+            container.innerHTML = displayProducts.map(product => {
+                const isLowStock = product.currentStock <= product.minStock;
+                const isRecentlyAdded = recentlyAddedProducts.some(p => p.supplier === product.supplier && p.name === product.name);
+                
+                return `
+                    <div class="flex items-center justify-between p-4 border rounded-lg ${isLowStock ? 'bg-red-50 border-red-200' : 'bg-gray-50'}">
+                        <div class="flex-1">
+                            <div class="flex items-center gap-4 flex-wrap">
+                                <span class="font-semibold text-gray-800">${product.supplier}</span>
+                                <span class="text-gray-600">${product.name}</span>
+                                <span class="text-sm text-gray-500">最低庫存: ${product.minStock} ${product.unit}</span>
+                                <span class="text-sm ${isLowStock ? 'text-red-600' : 'text-green-600'}">目前庫存: ${product.currentStock} ${product.unit}</span>
+                                ${isRecentlyAdded ? '<span class="text-green-600 font-semibold text-sm">✓ 最近新增</span>' : ''}
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="editProduct('${product.supplier}', '${product.name}')" 
+                                    class="px-3 py-2 bg-blue-500 text-white rounded-lg active:bg-blue-600 transition-all text-sm font-semibold min-h-[40px]">編輯</button>
+                            <button onclick="deleteProduct('${product.supplier}', '${product.name}')" 
+                                    class="px-3 py-2 bg-red-500 text-white rounded-lg active:bg-red-600 transition-all text-sm font-semibold min-h-[40px]">刪除</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 編輯商品
+        function editProduct(supplier, productName) {
+            const product = products.find(p => p.supplier === supplier && p.name === productName);
+            if (!product) return;
+            
+            editingProduct = product;
+            
+            // 顯示編輯表單
+            const form = document.getElementById('add-product-form');
+            const title = form.querySelector('h3');
+            title.textContent = '編輯商品';
+            
+            document.getElementById('new-supplier').value = product.supplier;
+            document.getElementById('new-product-name').value = product.name;
+            document.getElementById('new-min-stock').value = product.minStock;
+            document.getElementById('new-unit').value = product.unit;
+            
+            // 更改按鈕文字
+            const submitBtn = form.querySelector('button[onclick="addProduct()"]');
+            submitBtn.textContent = '更新';
+            submitBtn.setAttribute('onclick', 'updateProduct()');
+            
+            form.classList.remove('hidden');
+        }
+
+        // 更新商品
+        function updateProduct() {
+            if (!editingProduct) return;
+            
+            const supplier = document.getElementById('new-supplier').value;
+            const name = document.getElementById('new-product-name').value;
+            const minStock = parseInt(document.getElementById('new-min-stock').value);
+            const unit = document.getElementById('new-unit').value;
+            
+            if (!supplier || !name || !minStock || !unit) {
+                alert('請填寫所有欄位');
+                return;
+            }
+            
+            // 檢查是否與其他商品重複（除了自己）
+            const duplicate = products.find(p => 
+                p.supplier === supplier && 
+                p.name === name && 
+                (p.supplier !== editingProduct.supplier || p.name !== editingProduct.name)
+            );
+            
+            if (duplicate) {
+                alert('該商品已存在');
+                return;
+            }
+            
+            // 更新商品資料
+            editingProduct.supplier = supplier;
+            editingProduct.name = name;
+            editingProduct.minStock = minStock;
+            editingProduct.unit = unit;
+            
+            saveToLocalStorage();
+            alert('商品更新成功');
+            hideAddProductForm();
+            displayProducts();
+            displayInventory();
+            displaySupplierCards();
+            populateSupplierFilter();
+            populateNewSupplierSelect();
+        }
+
+        // 刪除商品
+        function deleteProduct(supplier, productName) {
+            if (!confirm(`確定要刪除商品「${productName}」嗎？此操作無法復原。`)) {
+                return;
+            }
+            
+            // 從商品列表中移除
+            products = products.filter(p => !(p.supplier === supplier && p.name === productName));
+            
+            // 從最近新增列表中移除
+            recentlyAddedProducts = recentlyAddedProducts.filter(p => !(p.supplier === supplier && p.name === productName));
+            
+            saveToLocalStorage();
+            alert('商品刪除成功');
+            displayProducts();
+            displayInventory();
+            displaySupplierCards();
+            populateSupplierFilter();
+            populateNewSupplierSelect();
+        }
+
+        // 顯示新增廠商表單
+        function showAddSupplierForm() {
+            document.getElementById('add-supplier-form').classList.remove('hidden');
+        }
+
+        // 隱藏新增廠商表單
+        function hideAddSupplierForm() {
+            document.getElementById('add-supplier-form').classList.add('hidden');
+            
+            // 重置表單
+            const form = document.getElementById('add-supplier-form');
+            const title = form.querySelector('h3');
+            title.textContent = '新增廠商';
+            
+            const submitBtn = form.querySelector('button[onclick="addSupplier()"]');
+            submitBtn.textContent = '新增';
+            
+            // 清空表單
+            document.getElementById('new-supplier-name').value = '';
+            document.getElementById('new-supplier-name').disabled = false;
+            document.getElementById('new-supplier-note').value = '';
+            document.querySelectorAll('.order-day').forEach(cb => cb.checked = false);
+            
+            // 重置視覺狀態
+            updateOrderDayVisual();
+            updateNoteCounter();
+            
+            editingSupplier = null;
+        }
+
+        let editingSupplier = null;
+
+        // 切換叫貨日選擇
+        function toggleOrderDay(label) {
+            const checkbox = label.querySelector('input[type="checkbox"]');
+            checkbox.checked = !checkbox.checked;
+            
+            // 更新視覺狀態
+            updateOrderDayVisual();
+            
+            // 處理邏輯
+            if (checkbox.value === 'all') {
+                // 如果選擇「每日」，取消其他所有選項
+                if (checkbox.checked) {
+                    document.querySelectorAll('.order-day').forEach(cb => {
+                        if (cb.value !== 'all') {
+                            cb.checked = false;
+                        }
+                    });
+                }
+            } else {
+                // 如果選擇特定日期，取消「每日」選項
+                if (checkbox.checked) {
+                    document.querySelector('.order-day[value="all"]').checked = false;
+                }
+            }
+            
+            // 重新更新視覺狀態
+            updateOrderDayVisual();
+        }
+        
+        // 更新叫貨日選擇的視覺狀態
+        function updateOrderDayVisual() {
+            document.querySelectorAll('.order-day-label').forEach(label => {
+                const checkbox = label.querySelector('input[type="checkbox"]');
+                if (checkbox.checked) {
+                    label.classList.add('selected');
+                } else {
+                    label.classList.remove('selected');
+                }
+            });
+        }
+
+        // 更新備註字數計算器
+        function updateNoteCounter() {
+            const textarea = document.getElementById('new-supplier-note');
+            const counter = document.getElementById('note-counter');
+            if (textarea && counter) {
+                const currentLength = textarea.value.length;
+                counter.textContent = `${currentLength}/50`;
+                
+                // 接近上限時變色提醒
+                if (currentLength >= 45) {
+                    counter.className = 'text-red-500 font-semibold';
+                } else if (currentLength >= 35) {
+                    counter.className = 'text-orange-500';
+                } else {
+                    counter.className = 'text-gray-500';
+                }
+            }
+        }
+
+        // 新增廠商
+        function addSupplier() {
+            const name = document.getElementById('new-supplier-name').value.trim();
+            const note = document.getElementById('new-supplier-note').value.trim();
+            
+            if (!name) {
+                alert('請輸入廠商名稱');
+                return;
+            }
+            
+            if (suppliers[name] && !editingSupplier) {
+                alert('該廠商已存在');
+                return;
+            }
+            
+            const orderDays = [];
+            const checkboxes = document.querySelectorAll('.order-day:checked');
+            let hasAllDay = false;
+            
+            checkboxes.forEach(cb => {
+                if (cb.value === 'all') {
+                    hasAllDay = true;
+                } else {
+                    orderDays.push(parseInt(cb.value));
+                }
+            });
+            
+            // 如果選擇「每日」，則清空特定日期陣列
+            const finalOrderDays = hasAllDay ? [] : orderDays;
+            
+            if (editingSupplier) {
+                // 編輯模式
+                suppliers[editingSupplier].orderDays = finalOrderDays;
+                suppliers[editingSupplier].note = note;
+                alert('廠商資料更新成功');
+            } else {
+                // 新增模式
+                suppliers[name] = { orderDays: finalOrderDays, note: note };
+                alert('廠商新增成功');
+            }
+            
+            saveToLocalStorage();
+            hideAddSupplierForm();
+            displaySuppliers();
+            populateSupplierFilter();
+            populateNewSupplierSelect();
+            displaySupplierCards();
+        }
+
+        // 編輯廠商
+        function editSupplier(supplierName) {
+            editingSupplier = supplierName;
+            const supplierData = suppliers[supplierName];
+            
+            // 顯示編輯表單
+            const form = document.getElementById('add-supplier-form');
+            const title = form.querySelector('h3');
+            title.textContent = '編輯廠商';
+            
+            // 填入現有資料
+            document.getElementById('new-supplier-name').value = supplierName;
+            document.getElementById('new-supplier-name').disabled = true; // 不允許修改廠商名稱
+            document.getElementById('new-supplier-note').value = supplierData.note || '';
+            
+            // 清除所有勾選
+            document.querySelectorAll('.order-day').forEach(cb => cb.checked = false);
+            
+            // 設定叫貨日
+            if (supplierData.orderDays.length === 0) {
+                // 每日可叫貨
+                document.querySelector('.order-day[value="all"]').checked = true;
+            } else {
+                supplierData.orderDays.forEach(day => {
+                    document.querySelector(`.order-day[value="${day}"]`).checked = true;
+                });
+            }
+            
+            // 更新視覺狀態
+            updateOrderDayVisual();
+            updateNoteCounter();
+            
+            // 更改按鈕文字
+            const submitBtn = form.querySelector('button[onclick="addSupplier()"]');
+            submitBtn.textContent = '更新';
+            
+            form.classList.remove('hidden');
+        }
+
+        // 顯示廠商列表
+        function displaySuppliers() {
+            const container = document.getElementById('suppliers-list');
+            container.innerHTML = Object.keys(suppliers).map(supplier => {
+                const supplierData = suppliers[supplier];
+                const orderDaysText = supplierData.orderDays.length === 0 ? '每日可叫貨' : 
+                    `叫貨日: 星期${supplierData.orderDays.map(day => ['日', '一', '二', '三', '四', '五', '六'][day]).join('、')}`;
+                const productCount = products.filter(p => p.supplier === supplier).length;
+                const noteText = supplierData.note ? supplierData.note : '';
+                
+                return `
+                    <div class="supplier-card p-4 border rounded-lg bg-white">
+                        <div class="flex items-start justify-between mb-2">
+                            <h4 class="font-semibold text-lg text-gray-800">${supplier}</h4>
+                            <button onclick="editSupplier('${supplier}')" 
+                                    class="px-3 py-1 bg-blue-500 text-white rounded text-sm active:bg-blue-600 transition-all font-semibold min-h-[32px]">編輯</button>
+                        </div>
+                        <p class="text-sm text-gray-600 mb-1">${orderDaysText}</p>
+                        <p class="text-sm text-blue-600 mb-1">商品數量: ${productCount} 項</p>
+                        ${noteText ? `<p class="text-sm text-gray-500 mb-2 bg-gray-50 p-2 rounded italic">📝 ${noteText}</p>` : ''}
+                        <button onclick="viewSupplierDetail('${supplier}')" 
+                                class="text-sm text-green-600 hover:text-green-700 font-medium">點擊查看商品列表 →</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 查看廠商詳細資料
+        function viewSupplierDetail(supplier) {
+            document.getElementById('suppliers-main').classList.add('hidden');
+            document.getElementById('supplier-detail').classList.remove('hidden');
+            document.getElementById('supplier-detail-title').textContent = `${supplier} - 商品列表`;
+            
+            const supplierProducts = products.filter(p => p.supplier === supplier);
+            const container = document.getElementById('supplier-products-list');
+            
+            if (supplierProducts.length === 0) {
+                container.innerHTML = '<div class="text-center py-8 text-gray-500">此廠商尚無商品</div>';
+                return;
+            }
+            
+            container.innerHTML = supplierProducts.map(product => {
+                const isLowStock = product.currentStock <= product.minStock;
+                
+                return `
+                    <div class="p-4 border rounded-lg ${isLowStock ? 'bg-red-50 border-red-200' : 'bg-gray-50'}">
+                        <div class="flex items-center gap-4 flex-wrap">
+                            <span class="text-gray-800 font-medium text-lg">${product.name}</span>
+                            <span class="text-sm text-gray-500">最低庫存: ${product.minStock} ${product.unit}</span>
+                            <span class="text-sm ${isLowStock ? 'text-red-600 font-semibold' : 'text-green-600 font-semibold'}">目前庫存: ${product.currentStock} ${product.unit}</span>
+                            ${isLowStock ? '<span class="text-red-600 font-semibold text-sm">⚠️ 庫存不足</span>' : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 返回廠商列表
+        function backToSuppliersList() {
+            document.getElementById('supplier-detail').classList.add('hidden');
+            document.getElementById('suppliers-main').classList.remove('hidden');
+        }
+
+        // 頁面載入時初始化
+        window.onload = init;
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'98f313ab27c5a3ab',t:'MTc2MDU3MDczOC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
